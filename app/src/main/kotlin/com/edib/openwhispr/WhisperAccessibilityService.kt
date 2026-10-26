@@ -1,6 +1,7 @@
 package com.edib.openwhispr
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.InputMethod
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.content.ClipData
@@ -30,11 +31,13 @@ import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
 import android.view.accessibility.AccessibilityWindowInfo
 import android.view.animation.AccelerateInterpolator
+import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import androidx.annotation.RequiresApi
 import androidx.core.app.NotificationCompat
 import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
@@ -261,10 +264,28 @@ class WhisperAccessibilityService : AccessibilityService() {
     // --- Overlay visibility (follows the keyboard window) ---
 
     /** Called on every typeWindowsChanged event, which fires as the keyboard
-     * window appears or goes away. */
+     * window appears or goes away, and whenever a new text field starts input. */
     private fun refreshKeyboardShown() {
-        keyboardShown = isKeyboardWindowShown()
+        keyboardShown = isKeyboardWindowShown() && !inSensitiveField()
         updateOverlayVisibility()
+    }
+
+    /** Password field, or any field in a banking app. Android 13+ only, since
+     * the field's type comes from the accessibility input connection. */
+    private fun inSensitiveField(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        val info = inputMethod?.currentInputEditorInfo ?: return false
+        return SensitiveFields.isPasswordInputType(info.inputType) || SensitiveFields.isBankingApp(info.packageName)
+    }
+
+    /** Moving between fields (username -> password) keeps the keyboard up, so
+     * no window event fires; re-check whenever a new field starts input. */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    override fun onCreateInputMethod(): InputMethod = object : InputMethod(this) {
+        override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+            super.onStartInput(attribute, restarting)
+            handler.post { refreshKeyboardShown() }
+        }
     }
 
     /** The keyboard's own window is on screen. Needs
