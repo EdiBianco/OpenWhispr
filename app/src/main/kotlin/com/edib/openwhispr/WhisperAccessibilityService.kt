@@ -21,12 +21,10 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.PersistableBundle
-import android.text.InputType
 import android.util.Log
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
-import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityNodeInfo
@@ -54,14 +52,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val ALPHA_ACTIVE = 1.0f
         private const val ALPHA_FADE_MS = 150L
         private const val FADE_OUT_MS = 140L
-
-        // How often we re-check the focused node as a failsafe, in case an
-        // app never fires a focus-related accessibility event at all.
-        private const val FOCUS_POLL_MS = 300L
-
-        // A focus/keyboard change must hold this long before the overlay hides
-        // (showing is immediate; see updateOverlayVisibility).
-        private const val OVERLAY_DEBOUNCE_MS = 300L
 
         // Placeholder circle shown by Settings while choosing the bubble position.
         private const val PREVIEW_FILL = 0x552F80ED
@@ -96,14 +86,10 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var overlayView: FrameLayout? = null
     private var overlayShown = false
 
-    // Two independent signals feed overlay visibility (OR'd together): an
-    // accessibility-tree focus check (event-driven AND polled as a failsafe,
-    // since some apps -- notably WhatsApp/Telegram -- don't reliably fire
-    // focus events for their custom message composers) and the system
-    // keyboard's own visibility (window-manager-level, doesn't depend on the
-    // foreground app cooperating with accessibility at all).
-    private var accessibilityFocusSignal = false
-    private var imeVisibleSignal = false
+    // The overlay follows the keyboard window itself (as Wispr Flow does): it
+    // comes from the window manager, so it works whatever the foreground app
+    // reports, and it doesn't flap, so no debounce is needed.
+    private var keyboardShown = false
     private var button: ImageView? = null
     // [ui] Smoothed recording level for the voice-reactive overlay (main thread).
     private var audioLevel = 0f
@@ -119,12 +105,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedbackView?.animate()?.alpha(0f)?.setDuration(180)?.withEndAction {
             feedbackView?.visibility = View.GONE
         }?.start()
-    }
-    private val focusPoller = object : Runnable {
-        override fun run() {
-            refreshAccessibilityFocusSignal()
-            handler.postDelayed(this, FOCUS_POLL_MS)
-        }
     }
 
     // Local transcription engine (loaded lazily)
@@ -148,8 +128,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         showOverlay()
         startForegroundNotification()
-        updateOverlayVisibility()
-        handler.post(focusPoller)
+        refreshKeyboardShown()
         // Try to load local model in background
         thread { initLocalModel() }
     }
@@ -160,7 +139,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         // could take the service down entirely, requiring the user to clear
         // app storage and re-grant the accessibility permission.
         try {
-            refreshAccessibilityFocusSignal()
+            refreshKeyboardShown()
         } catch (e: Exception) {
             Log.e(TAG, "onAccessibilityEvent handling failed", e)
         }
@@ -173,8 +152,6 @@ class WhisperAccessibilityService : AccessibilityService() {
         removePositionPreview()
         stopTone?.release()
         stopTone = null
-        handler.removeCallbacks(overlayVisibilityDebounce)
-        handler.removeCallbacks(focusPoller)
         try {
             stopForeground(STOP_FOREGROUND_REMOVE)
         } catch (e: Exception) {
@@ -281,39 +258,13 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Reload local model (called from MainActivity when settings change) */
     fun reloadModel() { thread { initLocalModel() } }
 
-    // --- Overlay visibility (multi-signal, OR'd together) ---
+    // --- Overlay visibility (follows the keyboard window) ---
 
-    private fun refreshAccessibilityFocusSignal() {
-        try {
-            val root = rootInActiveWindow
-            val focused = root?.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
-            // The foreground app's own tree is only one witness: web-based
-            // composers (the Claude app's Code tab) often don't report an
-            // editable focus at all. The other two come from the system.
-            accessibilityFocusSignal = (focused != null && isEditableTextField(focused)) ||
-                hasActiveTextInput() || isKeyboardWindowShown()
-            focused?.recycle()
-            root?.recycle()
-        } catch (e: Exception) {
-            Log.e(TAG, "refreshAccessibilityFocusSignal failed", e)
-        } finally {
-            updateOverlayVisibility()
-        }
-    }
-
-    private fun isEditableTextField(node: AccessibilityNodeInfo): Boolean {
-        val className = node.className?.toString().orEmpty()
-        return node.isEditable || className.contains("EditText")
-    }
-
-    /** Android 13+: a text field has an open input connection to this
-     * service (flagInputMethodEditor), the same one injectText types
-     * through. True whatever the app's accessibility tree says. */
-    private fun hasActiveTextInput(): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
-        val method = inputMethod ?: return false
-        val inputType = method.currentInputEditorInfo?.inputType ?: return false
-        return method.currentInputStarted && inputType != InputType.TYPE_NULL
+    /** Called on every typeWindowsChanged event, which fires as the keyboard
+     * window appears or goes away. */
+    private fun refreshKeyboardShown() {
+        keyboardShown = isKeyboardWindowShown()
+        updateOverlayVisibility()
     }
 
     /** The keyboard's own window is on screen. Needs
@@ -325,43 +276,17 @@ class WhisperAccessibilityService : AccessibilityService() {
             false
         }
 
-    /** Fed by the overlay view's WindowInsets listener -- catches apps whose
-     * custom composers (WhatsApp, Telegram, ...) never fire accessibility
-     * focus events at all, since this signal comes from the window manager
-     * rather than the foreground app's own accessibility tree. */
-    private fun onKeyboardVisibilityChanged(visible: Boolean) {
-        imeVisibleSignal = visible
-        updateOverlayVisibility()
-    }
-
     private fun wantsOverlay(): Boolean =
-        masterEnabled() && (accessibilityFocusSignal || imeVisibleSignal || state != State.IDLE)
+        masterEnabled() && (keyboardShown || state != State.IDLE)
 
     private fun updateOverlayVisibility() {
         val shouldShow = wantsOverlay()
-        handler.removeCallbacks(overlayVisibilityDebounce)
         if (shouldShow == overlayShown) {
             // Self-heal: the view can drift from overlayShown (e.g. after an app
             // switch), leaving it hidden while it should show. Re-show it here.
             if (shouldShow && overlayView?.visibility != View.VISIBLE) animateOverlayIn()
             return
         }
-        // Asymmetric: show the bubble at once (an eager show is harmless -- a
-        // false positive just hides OVERLAY_DEBOUNCE_MS later), but only hide
-        // after the new state has held for OVERLAY_DEBOUNCE_MS, so rapid focus
-        // flapping between apps doesn't flicker the bubble out and back in.
-        if (shouldShow) {
-            applyOverlayVisibility()
-        } else {
-            handler.postDelayed(overlayVisibilityDebounce, OVERLAY_DEBOUNCE_MS)
-        }
-    }
-
-    private val overlayVisibilityDebounce = Runnable { applyOverlayVisibility() }
-
-    private fun applyOverlayVisibility() {
-        val shouldShow = wantsOverlay()
-        if (shouldShow == overlayShown) return
         overlayShown = shouldShow
         if (shouldShow) animateOverlayIn() else animateOverlayOut()
     }
@@ -612,14 +537,6 @@ class WhisperAccessibilityService : AccessibilityService() {
             setOnClickListener { onTap() }
             alpha = 0f
             visibility = View.INVISIBLE
-            setOnApplyWindowInsetsListener { _, insets ->
-                try {
-                    onKeyboardVisibilityChanged(insets.isVisible(WindowInsets.Type.ime()))
-                } catch (e: Exception) {
-                    Log.e(TAG, "IME insets check failed", e)
-                }
-                insets
-            }
         }
 
         val params = WindowManager.LayoutParams(
