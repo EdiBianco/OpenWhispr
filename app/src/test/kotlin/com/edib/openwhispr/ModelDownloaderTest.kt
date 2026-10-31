@@ -40,6 +40,35 @@ class ModelDownloaderTest {
         }
     }
 
+    @Test fun `installs a complete archive by moving it into place`() {
+        withTempDir { tmp ->
+            val archive = File(tmp, "m.tar.bz2")
+            writeTarBz2(archive, mapOf("mymodel/encoder.onnx" to "fake-onnx-data"))
+            val models = File(tmp, "models")
+
+            ModelDownloader.installArchive(archive, models, "mymodel", File(tmp, "staging"))
+
+            assertEquals("fake-onnx-data", File(models, "mymodel/encoder.onnx").readText())
+            assertFalse(File(tmp, "staging").exists())
+        }
+    }
+
+    @Test fun `truncated archive leaves no model folder behind`() {
+        withTempDir { tmp ->
+            val archive = File(tmp, "m.tar.bz2")
+            writeTarBz2(archive, mapOf("mymodel/encoder.onnx" to "x".repeat(200_000) + (0..50_000).joinToString()))
+            val bytes = archive.readBytes()
+            archive.writeBytes(bytes.copyOf(bytes.size / 2))
+            val models = File(tmp, "models")
+
+            assertThrows(Exception::class.java) {
+                ModelDownloader.installArchive(archive, models, "mymodel", File(tmp, "staging"))
+            }
+            assertFalse(File(models, "mymodel").exists())
+            assertFalse(File(tmp, "staging").exists())
+        }
+    }
+
     @Test fun `catalog has expected structure and only the Parakeet transducer supports hotwords`() {
         assertEquals(6, MODEL_CATALOG.size)
         assertTrue(MODEL_CATALOG.any { it.recommended })
