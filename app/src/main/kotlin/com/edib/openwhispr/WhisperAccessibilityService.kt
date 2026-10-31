@@ -1224,8 +1224,12 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     /** Inserts [text] into the focused field. Returns true if it landed.
      *
-     * [privacy] Insertion pastes, so the text goes on the clipboard first
-     * (marked sensitive, see copyToClipboard); if nothing accepts it, it
+     * Android 13+ first commits through the accessibility input connection,
+     * like a keyboard (no clipboard). That is the only path that works in a
+     * work-profile app, whose clipboard is separate from ours.
+     *
+     * [privacy] Otherwise insertion pastes, so the text goes on the clipboard
+     * first (marked sensitive, see copyToClipboard); if nothing accepts it, it
      * stays there for the user to paste. [feedback] is shown only in that
      * case -- previously it was shown before insertion, even on success. */
     private fun injectText(
@@ -1233,6 +1237,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         feedback: String? = getString(R.string.copied_to_clipboard),
         feedbackDurationMs: Long = 2000
     ): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && commitViaInputConnection(text)) return true
+
         copyToClipboard(text)
 
         val candidates = findInjectionCandidates()
@@ -1253,6 +1259,26 @@ class WhisperAccessibilityService : AccessibilityService() {
         Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only")
         if (!injected) feedback?.let { showFeedback(it, feedbackDurationMs) }
         return injected
+    }
+
+    /** Commits [text] at the cursor of the focused editor, then reads the text
+     * before the cursor back to check it landed. A stale connection drops the
+     * commit silently, so a readback without the text falls through to paste.
+     * Some editors return null surrounding text; the commit is trusted there
+     * (Wispr Flow does the same). */
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun commitViaInputConnection(text: String): Boolean {
+        val connection = inputMethod?.currentInputConnection ?: return false
+        return try {
+            connection.commitText(text, 1, null)
+            val before = connection.getSurroundingText(text.length + 50, 0, 0)?.text
+            val ok = before == null || before.contains(text.trim())
+            Log.i(TAG, "InputConnection commitText => ${if (before == null) "trusted (null readback)" else ok}")
+            ok
+        } catch (e: Exception) {
+            Log.w(TAG, "InputConnection commitText failed", e)
+            false
+        }
     }
 
     /** [privacy] Puts dictated text on the clipboard (needed: paste-based
