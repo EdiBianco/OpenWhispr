@@ -151,6 +151,8 @@ Vous pouvez combiner des commandes : %1$s, traduis en italien puis transforme le
     <string name="grant_audio_permission">Autorisez l’accès au microphone dans les paramètres d’OpenWispr.</string>
     <string name="audio_permission_denied">Autorisation d’accès au microphone refusée.</string>
     <string name="no_audio_captured">Aucun son n’a été enregistré.</string>
+    <string name="mic_unavailable">Impossible de démarrer le microphone. Une autre application l’utilise peut-être.</string>
+    <string name="mic_silenced">Android a coupé le microphone. Une autre application ou un appel l’utilise peut-être.</string>
     <string name="local_transcription_error">Échec de la transcription locale : %1$s</string>
     <string name="set_groq_key">Ajoutez votre clé API Groq dans les paramètres d’OpenWispr.</string>
     <string name="transcription_error">Échec de la transcription : %1$s</string>

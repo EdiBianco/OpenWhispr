@@ -151,6 +151,8 @@ You can combine commands: %1$s, translate to Italian and turn it into a list. Th
     <string name="grant_audio_permission">Allow microphone access in OpenWispr settings.</string>
     <string name="audio_permission_denied">Microphone permission denied.</string>
     <string name="no_audio_captured">No audio was captured.</string>
+    <string name="mic_unavailable">Couldn\'t start the microphone. Another app may be using it.</string>
+    <string name="mic_silenced">Android muted the microphone. Another app or a call may be using it.</string>
     <string name="local_transcription_error">Local transcription failed: %1$s</string>
     <string name="set_groq_key">Add your Groq API key in OpenWispr settings.</string>
     <string name="transcription_error">Transcription failed: %1$s</string>

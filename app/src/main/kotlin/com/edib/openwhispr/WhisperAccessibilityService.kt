@@ -853,15 +853,28 @@ class WhisperAccessibilityService : AccessibilityService() {
         val bufSize = AudioRecord.getMinBufferSize(
             SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
         )
-        audioRecord = try {
+        val record = try {
             AudioRecord(
                 MediaRecorder.AudioSource.MIC, SAMPLE_RATE,
                 AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, bufSize
             )
-        } catch (_: SecurityException) { toast(getString(R.string.audio_permission_denied)); return }
+        } catch (_: SecurityException) { toast(getString(R.string.audio_permission_denied)); return
+        } catch (e: IllegalArgumentException) {
+            Log.w(TAG, "Microphone unavailable: bufSize=$bufSize", e)
+            toast(getString(R.string.mic_unavailable)); return
+        }
 
+        // Android reports a busy or blocked microphone through these states,
+        // not an exception: without the check the bubble "records" nothing.
+        if (record.state == AudioRecord.STATE_INITIALIZED) record.startRecording()
+        if (record.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+            Log.w(TAG, "Microphone did not start: state=${record.state}")
+            record.release()
+            toast(getString(R.string.mic_unavailable)); return
+        }
+
+        audioRecord = record
         pcmStream = ByteArrayOutputStream()
-        audioRecord!!.startRecording()
         state = State.RECORDING
         setBusy(false)
         setRecordingLook(true) // [ui]
@@ -873,6 +886,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             val buf = ByteArray(bufSize)
             while (state == State.RECORDING) {
                 val n = audioRecord?.read(buf, 0, buf.size) ?: break
+                if (n < 0) { Log.w(TAG, "Microphone read failed: $n"); break }
                 if (n > 0) {
                     pcmStream?.write(buf, 0, n)
                     // [ui] Peak of this buffer (16-bit little-endian PCM),
@@ -898,6 +912,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         setBusy(true)
         updateOverlayVisibility()
 
+        // Read before stop(): Android only reports this while recording. It is
+        // true when the system fed us silence (another capture, a call, mic off).
+        val silenced = audioRecord?.activeRecordingConfiguration?.isClientSilenced == true
+        val inputType = audioRecord?.routedDevice?.type
         audioRecord?.stop()
         audioRecord?.release()
         audioRecord = null
@@ -905,7 +923,13 @@ class WhisperAccessibilityService : AccessibilityService() {
         val pcm = pcmStream?.toByteArray() ?: ByteArray(0)
         pcmStream = null
 
-        if (pcm.isEmpty() || peakAmplitude(pcm) < SILENCE_PEAK) { reset(getString(R.string.no_audio_captured)); return }
+        val peak = peakAmplitude(pcm)
+        if (peak < SILENCE_PEAK) {
+            Log.w(TAG, "No audio: bytes=${pcm.size} peak=$peak silenced=$silenced inputType=$inputType")
+            reset(getString(if (silenced) R.string.mic_silenced else R.string.no_audio_captured)); return
+        }
+
+        Log.i(TAG, "Captured: bytes=${pcm.size} peak=$peak inputType=$inputType")
 
         val useLocal = prefs().getBoolean("use_local", true)
         val local = localTranscriber
@@ -950,6 +974,8 @@ class WhisperAccessibilityService : AccessibilityService() {
                 val text = transcriber.transcribe(samples, SAMPLE_RATE)
                 val ms = System.currentTimeMillis() - t0
                 Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / SAMPLE_RATE}s audio")
+                // Debug builds keep audio the model returned nothing for, to replay it offline.
+                if (applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_DEBUGGABLE != 0 && text.isBlank()) java.io.File(cacheDir, "blank-$t0.pcm").writeBytes(pcm)
 
                 handleTranscriptionResult(text)
             } catch (e: Exception) {
@@ -994,6 +1020,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     private fun handleTranscriptionResult(text: String?) {
         if (text.isNullOrBlank()) {
+            Log.i(TAG, "No speech: transcriber returned blank")
             handler.post {
                 toast(getString(R.string.no_speech_detected))
                 goIdle()
@@ -1046,6 +1073,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                     if (cleaned == "EMPTY") {
                         // Model correctly identified filler-only/no-speech audio;
                         // don't literally type the word "EMPTY" into the field.
+                        Log.i(TAG, "No speech: cleanup returned EMPTY for a ${text.length}-char transcript")
                         toast(getString(R.string.no_speech_detected))
                     } else if (!cleaned.isNullOrBlank() && PostProcessor.looksGenerated(text, cleaned)) {
                         // [cleanup] The model wrote or rewrote content instead of
