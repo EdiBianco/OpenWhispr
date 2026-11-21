@@ -1270,9 +1270,14 @@ class WhisperAccessibilityService : AccessibilityService() {
     private fun commitViaInputConnection(text: String): Boolean {
         val connection = inputMethod?.currentInputConnection ?: return false
         return try {
+            val field = findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            val shownBefore = field?.text?.toString()
             connection.commitText(text, 1, null)
             val before = connection.getSurroundingText(text.length + 50, 0, 0)?.text
-            val ok = before == null || before.contains(text.trim())
+            // A stale connection drops the commit and the readback alike (seen in
+            // Telegram), so a null readback is trusted only if the field on screen changed.
+            val ok = if (before != null) before.contains(text.trim())
+                else shownBefore == null || field?.refresh() != true || field.text?.toString() != shownBefore
             Log.i(TAG, "InputConnection commitText => ${if (before == null) "trusted (null readback)" else ok}")
             ok
         } catch (e: Exception) {
