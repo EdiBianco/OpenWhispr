@@ -10,7 +10,10 @@ class HotwordConfigurationException(message: String, cause: Throwable? = null) :
 /** Local on-device transcription via sherpa-onnx. */
 class LocalTranscriber private constructor(private val recognizer: OfflineRecognizer) {
 
-    fun transcribe(samples: FloatArray, sampleRate: Int = 16000): String {
+    fun transcribe(samples: FloatArray, sampleRate: Int = 16000): String =
+        retryBlankPadded(samples, sampleRate, ::decode)
+
+    private fun decode(samples: FloatArray, sampleRate: Int): String {
         val stream = recognizer.createStream()
         return try {
             stream.acceptWaveform(samples, sampleRate)
@@ -26,6 +29,18 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
         private const val HOTWORDS_SCORE = 2.0f
         private const val MAX_ACTIVE_PATHS = 4
         private const val HOTWORD_MODEL_ARCHIVE = "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8"
+
+        /** Parakeet returns blank for some short clips that end the moment speech does
+         * (a clear 1.5 s "In the second paragraph."); 0.2 s of trailing silence decodes them. */
+        internal fun retryBlankPadded(
+            samples: FloatArray,
+            sampleRate: Int,
+            decode: (FloatArray, Int) -> String,
+        ): String {
+            val text = decode(samples, sampleRate)
+            if (text.isNotBlank()) return text
+            return decode(samples.copyOf(samples.size + sampleRate / 5), sampleRate)
+        }
 
         /** [privacy] Whether the on-device engine (libsherpa-onnx-jni.so)
          * is present in this build. It lives in the gitignored

@@ -13,6 +13,25 @@ import java.io.File
 import java.nio.file.Files
 
 class LocalTranscriberTest {
+    @Test
+    fun `blank result is retried once with trailing silence`() {
+        val lengths = mutableListOf<Int>()
+        val text = LocalTranscriber.retryBlankPadded(FloatArray(16000), 16000) { samples, _ ->
+            lengths += samples.size
+            if (samples.size > 16000) "hello" else ""
+        }
+
+        assertEquals("hello", text)
+        assertEquals(listOf(16000, 19200), lengths)
+    }
+
+    @Test
+    fun `non-blank result is not retried`() {
+        var calls = 0
+        assertEquals("hi", LocalTranscriber.retryBlankPadded(FloatArray(8), 16000) { _, _ -> calls++; "hi" })
+        assertEquals(1, calls)
+    }
+
     private val transducerModel = MODEL_CATALOG.first { it.archive == "sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8" }
 
     @Test
