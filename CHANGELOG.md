@@ -9,6 +9,9 @@ No internal/process notes (CI changes, release cleanup, repo housekeeping,
 etc.) -- if it wouldn't mean anything to someone who just installed the app,
 it doesn't belong here.
 
+## Unreleased
+- Change your mind mid-sentence: an ✕ next to the bubble discards the dictation while recording or transcribing, and nothing is typed
+
 ## 4.0.6
 - Bubble size: a preview circle shows the new size where the bubble sits while you slide
 

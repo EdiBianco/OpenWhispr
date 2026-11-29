@@ -148,6 +148,9 @@
 コマンドは組み合わせることもできます：%1$s、英語に翻訳して箇条書きにして。この順番で適用されます。</string>
     <string name="got_it">わかりました</string>
     <string name="overlay_content_description">ディクテーション用マイク。ダブルタップで録音を開始または停止します。</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">音声入力をキャンセル</string>
+    <string name="dictation_discarded">破棄しました</string>
     <string name="grant_audio_permission">OpenWispr の設定でマイクへのアクセスを許可してください。</string>
     <string name="audio_permission_denied">マイクの許可が拒否されました。</string>
     <string name="no_audio_captured">音声が録音されませんでした。</string>

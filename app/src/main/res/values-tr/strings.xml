@@ -148,6 +148,9 @@ Dikte hizmetinin çalışmaya devam edebilmesi için arka plan etkinliğine kıs
 Komutları birleştirebilirsiniz: %1$s, İngilizceye çevir ve bir listeye dönüştür. Bu sırayla uygulanırlar.</string>
     <string name="got_it">Anladım</string>
     <string name="overlay_content_description">Dikte mikrofonu. Kaydı başlatmak veya durdurmak için iki kez dokunun.</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">Dikteyi iptal et</string>
+    <string name="dictation_discarded">Atıldı</string>
     <string name="grant_audio_permission">OpenWispr ayarlarında mikrofon erişimine izin verin.</string>
     <string name="audio_permission_denied">Mikrofon izni reddedildi.</string>
     <string name="no_audio_captured">Ses kaydedilmedi.</string>

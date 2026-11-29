@@ -49,6 +49,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         private const val TAG = "OpenWhispr"
         private const val SAMPLE_RATE = 16000
         private const val MARGIN_DP = 8
+        // [cancel] Padding inside the ✕ button, so the glyph stays a modest
+        // cross inside the same 36dp hit target as the other controls.
+        private const val CANCEL_PADDING_DP = 9
 
         private const val ALPHA_IDLE = 0.7f
         private const val ALPHA_ACTIVE = 1.0f
@@ -111,6 +114,13 @@ class WhisperAccessibilityService : AccessibilityService() {
     private var feedbackView: TextView? = null
     private var layoutParams: WindowManager.LayoutParams? = null
     private var feedbackLayoutParams: WindowManager.LayoutParams? = null
+    private var cancelView: ImageView? = null
+    private var cancelLayoutParams: WindowManager.LayoutParams? = null
+    // Bumped whenever a dictation starts or is discarded. Every async step
+    // (transcription, cleanup, voice command) carries the id it was started
+    // with, so a result that arrives after the user tapped ✕ is dropped
+    // instead of being inserted.
+    @Volatile private var dictationId = 0
     private var audioRecord: AudioRecord? = null
     private var stopTone: ToneGenerator? = null
     private var pcmStream: ByteArrayOutputStream? = null
@@ -462,6 +472,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                     positionFeedback(feedbackParams, lp)
                     feedbackView?.let { wm.updateViewLayout(it, feedbackParams) }
                 }
+                followBubble()
             } catch (e: Exception) {
                 Log.e(TAG, "refreshBubbleSize failed", e)
             }
@@ -660,6 +671,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         positionFeedback(it, params)
                         wm.updateViewLayout(feedbackView, it)
                     }
+                    followBubble()
                     true
                 }
                 MotionEvent.ACTION_UP -> {
@@ -676,6 +688,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                             positionFeedback(it, params)
                             wm.updateViewLayout(feedbackView, it)
                         }
+                        followBubble()
                     }
                     true
                 }
@@ -703,14 +716,80 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         positionFeedback(feedbackParams, params)
 
+        // [cancel] A small ✕ beside the bubble, shown only while a dictation
+        // is in progress (recording or transcribing). Tapping it throws the
+        // dictation away: see cancelDictation.
+        val cancelSize = (CancelButton.SIZE_DP * dp).toInt()
+        val cancelPad = (CANCEL_PADDING_DP * dp).toInt()
+        val cancel = ImageView(this).apply {
+            setImageResource(R.drawable.ic_close)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(cancelPad, cancelPad, cancelPad, cancelPad)
+            background = circle(COLOR_FEEDBACK_BG)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            contentDescription = getString(R.string.cancel_dictation)
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
+            isFocusable = false
+            setOnClickListener { cancelDictation() }
+            visibility = View.GONE
+        }
+
+        val cancelParams = WindowManager.LayoutParams(
+            cancelSize, cancelSize,
+            WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            gravity = Gravity.TOP or Gravity.START
+            positionCancel(this, params.x, params.y, ringSize, ringSize)
+        }
+
         wm.addView(overlay, params)
         wm.addView(feedback, feedbackParams)
+        wm.addView(cancel, cancelParams)
         overlayView = overlay
         button = img
         spinner = ring
         feedbackView = feedback
         layoutParams = params
         feedbackLayoutParams = feedbackParams
+        cancelView = cancel
+        cancelLayoutParams = cancelParams
+    }
+
+    /** [cancel] Places the ✕ beside the bubble, on the side facing the
+     * middle of the screen: a bubble snapped to the left edge gets it on
+     * the right, and vice versa, so the button never leaves the screen. */
+    private fun positionCancel(
+        cancelParams: WindowManager.LayoutParams,
+        x: Int,
+        y: Int,
+        bubbleWidth: Int,
+        bubbleHeight: Int
+    ) {
+        cancelParams.x = CancelButton.positionX(
+            x, bubbleWidth, cancelParams.width, screenW, (CancelButton.GAP_DP * dp).toInt()
+        )
+        cancelParams.y = CancelButton.positionY(
+            y, bubbleHeight, cancelParams.height, (MARGIN_DP * dp).toInt()
+        )
+    }
+
+    /** [cancel] Keeps the ✕ attached to the bubble after it moved. */
+    private fun followBubble() {
+        val view = cancelView ?: return
+        val cancelParams = cancelLayoutParams ?: return
+        val bubbleParams = layoutParams ?: return
+        positionCancel(cancelParams, bubbleParams.x, bubbleParams.y, bubbleParams.width, bubbleParams.height)
+        (getSystemService(WINDOW_SERVICE) as WindowManager).updateViewLayout(view, cancelParams)
+    }
+
+    private fun setCancelVisible(visible: Boolean) {
+        handler.post {
+            val view = cancelView ?: return@post
+            if (visible) followBubble()
+            view.visibility = if (visible) View.VISIBLE else View.GONE
+        }
     }
 
     private fun removeOverlay() {
@@ -723,10 +802,15 @@ class WhisperAccessibilityService : AccessibilityService() {
             wm.removeView(it)
             feedbackView = null
         }
+        cancelView?.let {
+            wm.removeView(it)
+            cancelView = null
+        }
         button = null
         spinner = null
         layoutParams = null
         feedbackLayoutParams = null
+        cancelLayoutParams = null
     }
 
     // [ui] Outline colour/width are parameters now (recording uses a thin
@@ -862,11 +946,13 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         pcmStream = ByteArrayOutputStream()
         audioRecord!!.startRecording()
+        dictationId++
         state = State.RECORDING
         setBusy(false)
         setRecordingLook(true) // [ui]
         setIcon(R.drawable.ic_mic)
         setOpacity(active = true)
+        setCancelVisible(true)
         updateOverlayVisibility()
 
         thread {
@@ -891,6 +977,29 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
+    /** Discards the dictation in progress: the recording is thrown away,
+     * nothing is transcribed or inserted, and any transcription or cleanup
+     * already in flight is ignored when it arrives (its id no longer
+     * matches). Available both while recording and while transcribing, like
+     * Wispr Flow's Cancel. */
+    private fun cancelDictation() {
+        if (state == State.IDLE) return
+        dictationId++
+        state = State.IDLE // stops the reader loop before the recorder goes away
+        audioRecord?.stop()
+        audioRecord?.release()
+        audioRecord = null
+        pcmStream = null
+
+        setBusy(false)
+        setRecordingLook(false) // [ui]
+        setIcon(R.drawable.ic_app_logo)
+        setOpacity(active = false)
+        setCancelVisible(false)
+        updateOverlayVisibility()
+        showFeedback(getString(R.string.dictation_discarded))
+    }
+
     private fun stopAndTranscribe() {
         state = State.TRANSCRIBING
         setRecordingLook(false) // [ui] white bars + the existing spinner ring
@@ -909,16 +1018,17 @@ class WhisperAccessibilityService : AccessibilityService() {
 
         val useLocal = prefs().getBoolean("use_local", true)
         val local = localTranscriber
+        val id = dictationId
 
         // [privacy] Local mode never falls back to the cloud: previously a
         // missing/unloaded model sent the recording to Groq without notice.
         // Now the audio is discarded and the user is told why.
         if (useLocal && local != null) {
-            transcribeLocal(pcm, local)
+            transcribeLocal(pcm, local, id)
         } else if (useLocal) {
             reset(localUnavailableMessage())
         } else {
-            transcribeApi(pcm)
+            transcribeApi(pcm, id)
         }
     }
 
@@ -934,7 +1044,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         return peak
     }
 
-    private fun transcribeLocal(pcm: ByteArray, transcriber: LocalTranscriber) {
+    private fun transcribeLocal(pcm: ByteArray, transcriber: LocalTranscriber, id: Int) {
         playRecordingStoppedTone()
         thread {
             try {
@@ -951,10 +1061,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                 val ms = System.currentTimeMillis() - t0
                 Log.i(TAG, "Local transcription: ${ms}ms, ${samples.size / SAMPLE_RATE}s audio")
 
-                handleTranscriptionResult(text)
+                if (id != dictationId) return@thread // discarded meanwhile
+                handleTranscriptionResult(text, id)
             } catch (e: Exception) {
                 Log.e(TAG, "Local transcription failed", e)
                 handler.post {
+                    if (id != dictationId) return@post // discarded meanwhile
                     toast(getString(R.string.local_transcription_error, e.message ?: getString(R.string.unknown_error)))
                     goIdle()
                 }
@@ -973,7 +1085,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun transcribeApi(pcm: ByteArray) {
+    private fun transcribeApi(pcm: ByteArray, id: Int) {
         val wav = WavWriter.encode(pcm)
         val apiKey = SecureKeyStorage.groqApiKey(this)
         if (apiKey.isBlank()) { reset(getString(R.string.set_groq_key)); return }
@@ -981,10 +1093,12 @@ class WhisperAccessibilityService : AccessibilityService() {
         playRecordingStoppedTone()
         val model = TranscriberClient.modelId(prefs().getString(TranscriberClient.MODEL_PREF_KEY, null))
         TranscriberClient.transcribe(wav, apiKey, Dictionary.load(prefs()), TranscriptionLanguages.saved(prefs()), model) { result ->
+            if (id != dictationId) return@transcribe // discarded meanwhile
             if (result.text != null && result.text.isNotBlank()) {
-                handleTranscriptionResult(result.text)
+                handleTranscriptionResult(result.text, id)
             } else {
                 handler.post {
+                    if (id != dictationId) return@post // discarded meanwhile
                     toast(getString(R.string.transcription_error, result.error ?: getString(R.string.empty_transcript)))
                     goIdle()
                 }
@@ -992,9 +1106,10 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
     }
 
-    private fun handleTranscriptionResult(text: String?) {
+    private fun handleTranscriptionResult(text: String?, id: Int) {
         if (text.isNullOrBlank()) {
             handler.post {
+                if (id != dictationId) return@post // discarded meanwhile
                 toast(getString(R.string.no_speech_detected))
                 goIdle()
             }
@@ -1007,12 +1122,12 @@ class WhisperAccessibilityService : AccessibilityService() {
                 ?: getString(R.string.default_trigger_phrase)
             val instruction = CommandProcessor.extractCommand(text, trigger)
             if (instruction != null) {
-                handleVoiceCommand(instruction)
+                handleVoiceCommand(instruction, id = id)
                 return
             }
             val trailing = CommandProcessor.extractTrailingCommand(text, trigger)
             if (trailing != null) {
-                handleVoiceCommand(trailing.instruction, trailing.content)
+                handleVoiceCommand(trailing.instruction, trailing.content, id)
                 return
             }
         }
@@ -1029,6 +1144,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         if (usePostProcessing) {
             if (apiKey.isBlank()) {
                 handler.post {
+                    if (id != dictationId) return@post // discarded meanwhile
                     toast(getString(R.string.cleanup_needs_key))
                     injectText(text)
                     goIdle()
@@ -1041,7 +1157,9 @@ class WhisperAccessibilityService : AccessibilityService() {
             val prompt = PostProcessor.effectivePrompt(customInstructions, vocabulary)
 
             PostProcessor.process(text, prompt, apiKey, cleanupConfig) { result ->
+                if (id != dictationId) return@process // discarded meanwhile
                 handler.post {
+                    if (id != dictationId) return@post // discarded meanwhile
                     val cleaned = result.text?.trim()
                     if (cleaned == "EMPTY") {
                         // Model correctly identified filler-only/no-speech audio;
@@ -1068,6 +1186,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             }
         } else {
             handler.post {
+                if (id != dictationId) return@post // discarded meanwhile
                 injectText(text)
                 goIdle()
             }
@@ -1080,7 +1199,7 @@ class WhisperAccessibilityService : AccessibilityService() {
      * field's entire content with the result. With [dictated] (text spoken
      * before the trigger phrase) the command runs on that text instead, and
      * the result is inserted like normal dictation. */
-    private fun handleVoiceCommand(instruction: String, dictated: String? = null) {
+    private fun handleVoiceCommand(instruction: String, dictated: String? = null, id: Int = dictationId) {
         val cleanupConfig = CleanupProviderConfig.fromPreferences(
             prefs().getString("cleanup_provider", null),
             prefs().getString("cleanup_base_url", null),
@@ -1090,6 +1209,7 @@ class WhisperAccessibilityService : AccessibilityService() {
             SecureKeyStorage.groqApiKey(this) else SecureKeyStorage.cleanupApiKey(this)
         if (apiKey.isBlank()) {
             handler.post {
+                if (id != dictationId) return@post // discarded meanwhile
                 toast(getString(R.string.voice_commands_need_key))
                 goIdle()
             }
@@ -1097,6 +1217,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         if (instruction.isBlank()) {
             handler.post {
+                if (id != dictationId) return@post // discarded meanwhile
                 toast(getString(R.string.no_command_after_trigger))
                 goIdle()
             }
@@ -1106,7 +1227,9 @@ class WhisperAccessibilityService : AccessibilityService() {
         val fieldText = dictated ?: currentFieldText()
 
         CommandProcessor.process(fieldText, instruction, apiKey, cleanupConfig) { result ->
+            if (id != dictationId) return@process // discarded meanwhile
             handler.post {
+                if (id != dictationId) return@post // discarded meanwhile
                 val out = result.text?.trim()
                 when {
                     out.isNullOrBlank() ->
@@ -1187,6 +1310,7 @@ class WhisperAccessibilityService : AccessibilityService() {
         setRecordingLook(false) // [ui]
         setIcon(R.drawable.ic_app_logo)
         setOpacity(active = false)
+        setCancelVisible(false)
         updateOverlayVisibility()
     }
 

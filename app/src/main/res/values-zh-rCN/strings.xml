@@ -148,6 +148,9 @@
 您可以组合命令：%1$s，翻译成英文并转换成列表。它们会按此顺序执行。</string>
     <string name="got_it">知道了</string>
     <string name="overlay_content_description">听写麦克风。双击可开始或停止录音。</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">取消语音输入</string>
+    <string name="dictation_discarded">已丢弃</string>
     <string name="grant_audio_permission">请在 OpenWispr 设置中允许访问麦克风。</string>
     <string name="audio_permission_denied">麦克风权限被拒绝。</string>
     <string name="no_audio_captured">未录到任何音频。</string>

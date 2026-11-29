@@ -24,6 +24,7 @@ It supports:
 - **Optional AI cleanup**: Groq (`openai/gpt-oss-120b`) removes filler words, fixes punctuation and grammar, and formats emails, with a stricter prompt that handles self-corrections and preserves your intent instead of acting on it as a command — plus room to add your own custom instructions on top
 - **Free Groq API key**: the settings screen asks for a free [Groq API key](https://console.groq.com/keys) (`gsk_...`), with a direct link to get one
 - **Voice commands**: say "Whisper Command" at the start of a recording to switch into command mode instead of normal dictation, or at the end of a dictation to act on the text you just said — see [Voice commands](#voice-commands) below
+- **Cancel a dictation**: an ✕ next to the bubble discards what you're saying while recording or transcribing, and nothing is typed
 - **Multilingual**: works across languages for both transcription and cleanup
 - **Experimental multiple-language support**: pick preferred languages in the Dictation tab; the app suggests a local model that covers them. Translations of the app interface (Italian, Spanish, Russian, Japanese, Portuguese (Brasil), Chinese (Simplified)) are machine-drafted and still being reviewed by native speakers. Quality varies by language and model, so please report problems
 - **Smart overlay visibility**: the mic overlay shows only while a text field is focused, fading in/out, using three redundant signals (accessibility focus events, a periodic focus poll, and system keyboard visibility) so it still shows up in apps with non-standard text composers (e.g. WhatsApp, Telegram)
@@ -78,6 +79,8 @@ make adb-install
 4. Audio is transcribed locally or in the cloud
 5. The text is inserted into the focused text field
 6. If insertion fails, the text is copied to the clipboard
+
+Change your mind mid-sentence? A small ✕ sits next to the bubble while you're recording and until the text lands. Tap it to throw the dictation away: the audio is discarded, nothing is transcribed or inserted, and a transcription that was already on its way back is ignored.
 
 ## Voice commands
 

@@ -148,6 +148,9 @@ Permita a atividade em segundo plano sem restrições para que o serviço de dit
 Você pode combinar comandos: %1$s, traduza para o inglês e transforme em uma lista. Eles são aplicados nessa ordem.</string>
     <string name="got_it">Entendi</string>
     <string name="overlay_content_description">Microfone de ditado. Toque duas vezes para iniciar ou parar a gravação.</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">Cancelar ditado</string>
+    <string name="dictation_discarded">Descartado</string>
     <string name="grant_audio_permission">Permita o acesso ao microfone nas configurações do OpenWispr.</string>
     <string name="audio_permission_denied">Permissão de microfone negada.</string>
     <string name="no_audio_captured">Nenhum áudio foi capturado.</string>

@@ -148,6 +148,9 @@ Allow unrestricted background activity so the dictation service can keep running
 You can combine commands: %1$s, translate to Italian and turn it into a list. They are applied in that order.</string>
     <string name="got_it">Got it</string>
     <string name="overlay_content_description">Dictation microphone. Double-tap to start or stop recording.</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">Cancel dictation</string>
+    <string name="dictation_discarded">Discarded</string>
     <string name="grant_audio_permission">Allow microphone access in OpenWispr settings.</string>
     <string name="audio_permission_denied">Microphone permission denied.</string>
     <string name="no_audio_captured">No audio was captured.</string>
