@@ -148,6 +148,9 @@ Consenti l\'attività in background senza restrizioni così il servizio di detta
 Puoi combinare i comandi: %1$s, traduci in inglese e trasformalo in un elenco. Vengono applicati in quest\'ordine.</string>
     <string name="got_it">Ho capito</string>
     <string name="overlay_content_description">Microfono per la dettatura. Tocca due volte per avviare o interrompere la registrazione.</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">Annulla dettatura</string>
+    <string name="dictation_discarded">Dettatura annullata</string>
     <string name="grant_audio_permission">Consenti l\'accesso al microfono nelle impostazioni di OpenWispr.</string>
     <string name="audio_permission_denied">Autorizzazione al microfono negata.</string>
     <string name="no_audio_captured">Nessun audio registrato.</string>

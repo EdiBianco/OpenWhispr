@@ -148,6 +148,9 @@ Permite la actividad en segundo plano sin restricciones para que el servicio de 
 Puedes combinar comandos: %1$s, traduce al inglés y conviértelo en una lista. Se aplican en ese orden.</string>
     <string name="got_it">Entendido</string>
     <string name="overlay_content_description">Micrófono de dictado. Toca dos veces para iniciar o detener la grabación.</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">Cancelar dictado</string>
+    <string name="dictation_discarded">Descartado</string>
     <string name="grant_audio_permission">Permite el acceso al micrófono en los ajustes de OpenWispr.</string>
     <string name="audio_permission_denied">Permiso de micrófono denegado.</string>
     <string name="no_audio_captured">No se capturó audio.</string>

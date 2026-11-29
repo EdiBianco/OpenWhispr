@@ -148,6 +148,9 @@ Autorisez l’activité sans restriction en arrière-plan pour que le service de
 Vous pouvez combiner des commandes : %1$s, traduis en italien puis transforme le texte en liste. Elles seront appliquées dans cet ordre.</string>
     <string name="got_it">Compris</string>
     <string name="overlay_content_description">Micro de dictée. Touchez deux fois pour démarrer ou arrêter l’enregistrement.</string>
+    <!-- [cancel] The ✕ shown beside the bubble while recording or transcribing -->
+    <string name="cancel_dictation">Annuler la dictée</string>
+    <string name="dictation_discarded">Dictée annulée</string>
     <string name="grant_audio_permission">Autorisez l’accès au microphone dans les paramètres d’OpenWispr.</string>
     <string name="audio_permission_denied">Autorisation d’accès au microphone refusée.</string>
     <string name="no_audio_captured">Aucun son n’a été enregistré.</string>
