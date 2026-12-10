@@ -170,6 +170,10 @@ Vous pouvez combiner des commandes : %1$s, traduis en italien puis transforme le
     <!-- Strings kept from main (cleanup provider, bubble size) -->
     <string name="text_enhancement">Amélioration du texte</string>
     <string name="text_enhancement_help">Après la dictée, cette option corrige les erreurs de transcription, la ponctuation et la mise en forme à l’aide du service de correction sélectionné.</string>
+    <string name="space_between_dictations">Espace entre les dictées</string>
+    <string name="space_between_dictations_help">Ajoute une espace lorsqu\'une dictée suit du texte existant.</string>
+    <string name="smart_capitalization">Majuscules intelligentes</string>
+    <string name="smart_capitalization_help">Utilise le texte avant le curseur pour choisir majuscule ou minuscule.</string>
     <string name="cleanup_service">Service de correction</string>
     <string name="cleanup_provider_title">Service de correction</string>
     <string name="groq_recommended">Groq (recommandé)</string>

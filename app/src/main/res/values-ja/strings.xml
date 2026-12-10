@@ -169,6 +169,10 @@
 
     <string name="text_enhancement">テキストの強化</string>
     <string name="text_enhancement_help">ディクテーション後、このオプション機能は選択した整形サービスを使って、文字起こしの誤り、句読点、書式を修正します。</string>
+    <string name="space_between_dictations">ディクテーション間のスペース</string>
+    <string name="space_between_dictations_help">既存のテキストに続けてディクテーションするとき、スペースを追加します。</string>
+    <string name="smart_capitalization">スマート大文字化</string>
+    <string name="smart_capitalization_help">カーソル前のテキストをもとに大文字か小文字かを選びます。</string>
     <string name="cleanup_service">整形サービス</string>
     <string name="cleanup_provider_title">整形サービス</string>
     <string name="groq_recommended">Groq（推奨）</string>

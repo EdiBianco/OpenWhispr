@@ -1233,10 +1233,13 @@ class WhisperAccessibilityService : AccessibilityService() {
      * stays there for the user to paste. [feedback] is shown only in that
      * case -- previously it was shown before insertion, even on success. */
     private fun injectText(
-        text: String,
+        rawText: String,
         feedback: String? = getString(R.string.copied_to_clipboard),
         feedbackDurationMs: Long = 2000
     ): Boolean {
+        val space = prefs().getBoolean("space_between_dictations", true)
+        val caps = prefs().getBoolean("smart_capitalization", true)
+        val text = if (space || caps) SmartInsert.fit(rawText, textBeforeCursor(), space, caps) else rawText
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && commitViaInputConnection(text)) return true
 
         copyToClipboard(text)
@@ -1259,6 +1262,27 @@ class WhisperAccessibilityService : AccessibilityService() {
         Log.i(TAG, if (injected) "Text injection action reported success" else "No injection action succeeded; clipboard fallback only")
         if (!injected) feedback?.let { showFeedback(it, feedbackDurationMs) }
         return injected
+    }
+
+    /** Text before the cursor (or selection) of the focused editor, or null when
+     * it cannot be read; a stale connection answers null, so the field on screen
+     * is the fallback. */
+    private fun textBeforeCursor(): CharSequence? {
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                inputMethod?.currentInputConnection?.getSurroundingText(50, 0, 0)?.let {
+                    if (it.selectionStart in 0..it.text.length) return it.text.subSequence(0, it.selectionStart)
+                }
+            }
+            val field = findFocus(AccessibilityNodeInfo.FOCUS_INPUT) ?: return null
+            if (field.isShowingHintText) return ""
+            val shown = field.text ?: return ""
+            val cursor = field.textSelectionStart
+            return if (cursor in 0..shown.length) shown.subSequence(0, cursor) else null
+        } catch (e: Exception) {
+            Log.w(TAG, "Could not read text before cursor", e)
+            return null
+        }
     }
 
     /** Commits [text] at the cursor of the focused editor, then reads the text

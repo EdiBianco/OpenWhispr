@@ -169,6 +169,10 @@
 
     <string name="text_enhancement">Улучшение текста</string>
     <string name="text_enhancement_help">После диктовки эта необязательная функция исправляет ошибки расшифровки, пунктуацию и форматирование с помощью выбранной службы очистки.</string>
+    <string name="space_between_dictations">Пробел между диктовками</string>
+    <string name="space_between_dictations_help">Добавляет пробел, когда диктовка следует за существующим текстом.</string>
+    <string name="smart_capitalization">Умные заглавные буквы</string>
+    <string name="smart_capitalization_help">Выбирает заглавную или строчную букву по тексту перед курсором.</string>
     <string name="cleanup_service">Служба очистки</string>
     <string name="cleanup_provider_title">Служба очистки</string>
     <string name="groq_recommended">Groq (рекомендуется)</string>

@@ -169,6 +169,10 @@ Puedes combinar comandos: %1$s, traduce al inglés y conviértelo en una lista. 
 
     <string name="text_enhancement">Mejora del texto</string>
     <string name="text_enhancement_help">Tras dictar, esta función opcional corrige errores de transcripción, puntuación y formato usando el servicio de limpieza seleccionado.</string>
+    <string name="space_between_dictations">Espacio entre dictados</string>
+    <string name="space_between_dictations_help">Añade un espacio cuando un dictado sigue a texto existente.</string>
+    <string name="smart_capitalization">Mayúsculas inteligentes</string>
+    <string name="smart_capitalization_help">Usa el texto anterior al cursor para elegir mayúscula o minúscula.</string>
     <string name="cleanup_service">Servicio de limpieza</string>
     <string name="cleanup_provider_title">Servicio de limpieza</string>
     <string name="groq_recommended">Groq (recomendado)</string>

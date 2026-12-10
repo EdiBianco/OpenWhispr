@@ -169,6 +169,10 @@ Komutları birleştirebilirsiniz: %1$s, İngilizceye çevir ve bir listeye dön�
 
     <string name="text_enhancement">Metin iyileştirme</string>
     <string name="text_enhancement_help">Dikteden sonra bu isteğe bağlı özellik, seçilen düzenleme hizmetini kullanarak metin çevirisi hatalarını, noktalama işaretlerini ve biçimlendirmeyi düzeltir.</string>
+    <string name="space_between_dictations">Dikteler arasında boşluk</string>
+    <string name="space_between_dictations_help">Dikte mevcut metnin ardından geldiğinde boşluk ekler.</string>
+    <string name="smart_capitalization">Akıllı büyük harf</string>
+    <string name="smart_capitalization_help">Büyük veya küçük harf seçmek için imleçten önceki metni kullanır.</string>
     <string name="cleanup_service">Düzenleme hizmeti</string>
     <string name="cleanup_provider_title">Düzenleme hizmeti</string>
     <string name="groq_recommended">Groq (önerilen)</string>
