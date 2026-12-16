@@ -13,6 +13,11 @@ class LocalTranscriber private constructor(private val recognizer: OfflineRecogn
     fun transcribe(samples: FloatArray, sampleRate: Int = 16000): String =
         retryBlankPadded(samples, sampleRate, ::decode)
 
+    /** Android swaps the idle model out of RAM; decoding a second of silence reads it back in. */
+    fun warmUp() {
+        decode(FloatArray(16000), 16000)
+    }
+
     private fun decode(samples: FloatArray, sampleRate: Int): String {
         val stream = recognizer.createStream()
         return try {

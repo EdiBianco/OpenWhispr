@@ -869,6 +869,17 @@ class WhisperAccessibilityService : AccessibilityService() {
         setOpacity(active = true)
         updateOverlayVisibility()
 
+        // Load a swapped-out model while the user talks, not after.
+        if (prefs().getBoolean("use_local", true)) localTranscriber?.let { local ->
+            thread {
+                val t0 = System.currentTimeMillis()
+                try {
+                    local.warmUp()
+                    Log.i(TAG, "Model warm-up: ${System.currentTimeMillis() - t0}ms")
+                } catch (e: Exception) { Log.w(TAG, "Model warm-up failed", e) }
+            }
+        }
+
         thread {
             val buf = ByteArray(bufSize)
             while (state == State.RECORDING) {
