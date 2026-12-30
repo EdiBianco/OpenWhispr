@@ -9,8 +9,11 @@ import android.content.ClipboardManager
 import android.content.Context
 import android.content.pm.ServiceInfo
 import android.content.res.ColorStateList
+import android.animation.ValueAnimator
+import kotlin.math.roundToInt
 import android.graphics.Color
 import android.graphics.PixelFormat
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.media.AudioFormat
 import android.media.AudioManager
@@ -266,8 +269,92 @@ class WhisperAccessibilityService : AccessibilityService() {
     /** Called on every typeWindowsChanged event, which fires as the keyboard
      * window appears or goes away, and whenever a new text field starts input. */
     private fun refreshKeyboardShown() {
+        val wasShown = keyboardShown
         keyboardShown = isKeyboardWindowShown() && !inSensitiveField()
         updateOverlayVisibility()
+        // Only when the keyboard opens, never while the bubble is in use. The
+        // delay lets the app finish resizing for the keyboard.
+        if (!keyboardShown) handler.removeCallbacks(dodgeButtons)
+        else if (!wasShown) handler.postDelayed(dodgeButtons, 250)
+    }
+
+    private var slide: ValueAnimator? = null
+
+    /** Glides the bubble to [spot]. */
+    private fun slideTo(spot: BubbleSize.Position) {
+        val view = overlayView ?: return
+        val lp = layoutParams ?: return
+        val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+        val fromX = lp.x
+        val fromY = lp.y
+        slide?.cancel()
+        slide = ValueAnimator.ofFloat(0f, 1f).apply {
+            duration = 250
+            addUpdateListener {
+                val t = it.animatedValue as Float
+                lp.x = fromX + ((spot.x - fromX) * t).roundToInt()
+                lp.y = fromY + ((spot.y - fromY) * t).roundToInt()
+                // The overlay can be removed mid-slide; updating a gone view throws.
+                runCatching {
+                    wm.updateViewLayout(view, lp)
+                    feedbackLayoutParams?.let { feedbackParams ->
+                        positionFeedback(feedbackParams, lp)
+                        feedbackView?.let { feedback -> wm.updateViewLayout(feedback, feedbackParams) }
+                    }
+                }
+            }
+            start()
+        }
+    }
+
+    /** Where the user last dragged the bubble; null = the Settings position. */
+    private var dragged: BubbleSize.Position? = null
+
+    /** Moves the idle bubble off any button it covers, within its half of the screen. */
+    private val dodgeButtons = Runnable {
+        try {
+            val view = overlayView
+            val lp = layoutParams
+            if (state == State.IDLE && view != null && lp != null && view.isLaidOut) {
+                val margin = (MARGIN_DP * dp).toInt()
+                val home = dragged ?: savedHomePosition(lp.width)
+                val maxX = maxOf(margin, screenW - lp.width - margin)
+                val onRight = home.x + lp.width / 2 > screenW / 2
+                // Window coordinates start below the status bar on some phones;
+                // node bounds are in screen coordinates.
+                val origin = IntArray(2).also { view.getLocationOnScreen(it) }
+                val dx = origin[0] - lp.x
+                val dy = origin[1] - lp.y
+                val buttons = appButtons().map {
+                    BubbleSize.Box(it.left - dx, it.top - dy, it.right - dx, it.bottom - dy)
+                }
+                val spot = BubbleSize.freeSpot(
+                    home, lp.width, buttons,
+                    if (onRight) minOf(screenW / 2, maxX) else margin,
+                    if (onRight) maxX else maxOf(margin, screenW / 2 - lp.width),
+                    margin, maxOf(margin, screenH - lp.width - margin), margin
+                )
+                if (spot.x != lp.x || spot.y != lp.y) slideTo(spot)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "dodgeButtons failed", e)
+        }
+    }
+
+    /** Screen bounds of the app's buttons. Wide clickables (list rows, text
+     * fields) don't count: they would leave nowhere to go. */
+    private fun appButtons(): List<Rect> {
+        val buttons = mutableListOf<Rect>()
+        var budget = 1500 // shortcut: caps the walk, buttons past 1500 nodes are missed; raise if a real app hits it
+        fun walk(node: AccessibilityNodeInfo) {
+            if (budget-- <= 0 || !node.isVisibleToUser) return
+            val rect = Rect().also { node.getBoundsInScreen(it) }
+            if (node.isClickable && rect.width() <= screenW / 2) buttons += rect
+            for (i in 0 until node.childCount) node.getChild(i)?.let { walk(it) }
+        }
+        windows?.filter { it.type == AccessibilityWindowInfo.TYPE_APPLICATION }
+            ?.forEach { window -> window.root?.let { walk(it) } }
+        return buttons
     }
 
     /** Password field, or any field in a banking app. Android 13+ only, since
@@ -428,6 +515,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                 val view = overlayView ?: return@post
                 val lp = layoutParams ?: return@post
                 val wm = getSystemService(WINDOW_SERVICE) as WindowManager
+                dragged = null
                 val position = savedHomePosition(lp.width)
                 lp.x = position.x
                 lp.y = position.y
@@ -578,6 +666,8 @@ class WhisperAccessibilityService : AccessibilityService() {
         overlay.setOnTouchListener { v, ev ->
             when (ev.action) {
                 MotionEvent.ACTION_DOWN -> {
+                    handler.removeCallbacks(dodgeButtons)
+                    slide?.cancel()
                     startX = params.x; startY = params.y
                     touchX = ev.rawX; touchY = ev.rawY
                     true
@@ -609,6 +699,7 @@ class WhisperAccessibilityService : AccessibilityService() {
                         params.y = BubbleSize.clampPosition(
                             params.x, params.y, screenW, screenH, params.width, margin
                         ).y
+                        dragged = BubbleSize.Position(params.x, params.y)
                         wm.updateViewLayout(v, params)
                         feedbackLayoutParams?.let {
                             positionFeedback(it, params)
@@ -652,6 +743,7 @@ class WhisperAccessibilityService : AccessibilityService() {
     }
 
     private fun removeOverlay() {
+        slide?.cancel()
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         overlayView?.let {
             wm.removeView(it)
