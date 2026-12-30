@@ -169,6 +169,10 @@
 
     <string name="text_enhancement">文本增强</string>
     <string name="text_enhancement_help">听写之后，此可选功能会使用所选的优化服务修正转写错误、标点和格式。</string>
+    <string name="space_between_dictations">听写之间加空格</string>
+    <string name="space_between_dictations_help">听写内容接在已有文本之后时添加空格。</string>
+    <string name="smart_capitalization">智能大小写</string>
+    <string name="smart_capitalization_help">根据光标前的文本选择大写或小写。</string>
     <string name="cleanup_service">优化服务</string>
     <string name="cleanup_provider_title">优化服务</string>
     <string name="groq_recommended">Groq（推荐）</string>

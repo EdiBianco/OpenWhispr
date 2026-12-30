@@ -169,6 +169,10 @@ Você pode combinar comandos: %1$s, traduza para o inglês e transforme em uma l
 
     <string name="text_enhancement">Aprimoramento de texto</string>
     <string name="text_enhancement_help">Depois de ditar, este recurso opcional corrige erros de transcrição, pontuação e formatação usando o serviço de limpeza selecionado.</string>
+    <string name="space_between_dictations">Espaço entre ditados</string>
+    <string name="space_between_dictations_help">Adiciona um espaço quando um ditado vem depois de um texto existente.</string>
+    <string name="smart_capitalization">Maiúsculas inteligentes</string>
+    <string name="smart_capitalization_help">Usa o texto antes do cursor para escolher maiúscula ou minúscula.</string>
     <string name="cleanup_service">Serviço de limpeza</string>
     <string name="cleanup_provider_title">Serviço de limpeza</string>
     <string name="groq_recommended">Groq (recomendado)</string>

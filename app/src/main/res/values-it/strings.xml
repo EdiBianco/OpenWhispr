@@ -169,6 +169,10 @@ Puoi combinare i comandi: %1$s, traduci in inglese e trasformalo in un elenco. V
 
     <string name="text_enhancement">Miglioramento del testo</string>
     <string name="text_enhancement_help">Dopo la dettatura, questa funzione opzionale corregge errori di trascrizione, punteggiatura e formattazione usando il servizio di pulizia selezionato.</string>
+    <string name="space_between_dictations">Spazio tra le dettature</string>
+    <string name="space_between_dictations_help">Aggiunge uno spazio quando una dettatura segue del testo esistente.</string>
+    <string name="smart_capitalization">Maiuscole intelligenti</string>
+    <string name="smart_capitalization_help">Usa il testo prima del cursore per scegliere maiuscola o minuscola.</string>
     <string name="cleanup_service">Servizio di pulizia</string>
     <string name="cleanup_provider_title">Servizio di pulizia</string>
     <string name="groq_recommended">Groq (consigliato)</string>

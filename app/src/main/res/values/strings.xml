@@ -170,6 +170,10 @@ You can combine commands: %1$s, translate to Italian and turn it into a list. Th
     <!-- Strings kept from main (cleanup provider, bubble size) -->
     <string name="text_enhancement">Text enhancement</string>
     <string name="text_enhancement_help">After you dictate, this optional feature corrects transcription mistakes, punctuation, and formatting using the selected cleanup service.</string>
+    <string name="space_between_dictations">Space between dictations</string>
+    <string name="space_between_dictations_help">Add a space when a dictation follows existing text.</string>
+    <string name="smart_capitalization">Smart capitalization</string>
+    <string name="smart_capitalization_help">Use the text before the cursor to choose uppercase or lowercase.</string>
     <string name="cleanup_service">Cleanup service</string>
     <string name="cleanup_provider_title">Cleanup service</string>
     <string name="groq_recommended">Groq (recommended)</string>

@@ -331,6 +331,20 @@ class MainActivity : AppCompatActivity() {
         customInstructionsRowSub.maxLines = 2
         customInstructionsRowSub.ellipsize = android.text.TextUtils.TruncateAt.END
         postGroup.addView(customInstructionsRow)
+
+        for ((key, title, help) in listOf(
+            Triple("space_between_dictations", R.string.space_between_dictations, R.string.space_between_dictations_help),
+            Triple("smart_capitalization", R.string.smart_capitalization, R.string.smart_capitalization_help)
+        )) {
+            val switch = MaterialSwitch(this).apply {
+                isChecked = prefs().getBoolean(key, true)
+                isClickable = false
+            }
+            postGroup.addView(settingsRow(getString(title), getString(help), switch) {
+                switch.isChecked = !switch.isChecked
+                prefs().edit().putBoolean(key, switch.isChecked).apply()
+            })
+        }
         dictationContainer.addView(postGroup)
 
         dictationContainer.addView(sectionHeader(getString(R.string.voice_commands)))
