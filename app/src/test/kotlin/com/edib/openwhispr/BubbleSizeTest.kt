@@ -91,4 +91,27 @@ class BubbleSizeTest {
         assertEquals("150% · larger", BubbleSize.valueLabel(150))
         assertEquals("150 percent, larger than standard", BubbleSize.accessibilityDescription(150))
     }
+
+    private val home = BubbleSize.Position(988, 1000)
+    private fun spot(vararg buttons: BubbleSize.Box) =
+        BubbleSize.freeSpot(home, 84, buttons.toList(), 540, 988, 8, 2308, 8)
+
+    @Test
+    fun `bubble stays home when no button is under it`() {
+        assertEquals(home, spot(BubbleSize.Box(900, 100, 1080, 200)))
+    }
+
+    @Test
+    fun `bubble moves to the nearest spot clear of a button`() {
+        // Send button 100px wide at the right edge: beside it (80 away) beats above it (102 away).
+        assertEquals(BubbleSize.Position(888, 1000), spot(BubbleSize.Box(980, 990, 1080, 1100)))
+        // A button across the whole right half: nothing beside it, so just above (898) beats below (1108).
+        assertEquals(BubbleSize.Position(988, 898), spot(BubbleSize.Box(540, 990, 1080, 1100)))
+    }
+
+    @Test
+    fun `bubble never leaves its half of the screen`() {
+        // Free space exists only on the left half, so it stays home.
+        assertEquals(home, spot(BubbleSize.Box(540, 0, 1080, 2400)))
+    }
 }

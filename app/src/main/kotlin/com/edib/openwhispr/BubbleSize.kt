@@ -116,4 +116,30 @@ object BubbleSize {
         val x = if (onLeft) margin else screenWidth - ringSize - margin
         return clampPosition(x, y, screenWidth, screenHeight, ringSize, margin)
     }
+
+    data class Box(val left: Int, val top: Int, val right: Int, val bottom: Int)
+
+    /** The spot nearest [home], with x in [minX]..[maxX] and y in [minY]..[maxY],
+     * where the bubble clears every button in [obstacles] by [gap]. A tie goes
+     * to the lower spot, nearer the keyboard. No free spot: [home]. */
+    fun freeSpot(
+        home: Position, ringSize: Int, obstacles: List<Box>,
+        minX: Int, maxX: Int, minY: Int, maxY: Int, gap: Int
+    ): Position {
+        fun free(p: Position) = obstacles.none {
+            p.x < it.right + gap && p.x + ringSize + gap > it.left &&
+                p.y < it.bottom + gap && p.y + ringSize + gap > it.top
+        }
+        // The nearest free spot always touches an obstacle edge on each axis it moved along.
+        val xs = (listOf(home.x) + obstacles.flatMap { listOf(it.left - ringSize - gap, it.right + gap) })
+            .filter { it in minX..maxX }.distinct()
+        val ys = (listOf(home.y) + obstacles.flatMap { listOf(it.top - ringSize - gap, it.bottom + gap) })
+            .filter { it in minY..maxY }.distinct()
+        fun distance(p: Position) =
+            (p.x - home.x).toLong() * (p.x - home.x) + (p.y - home.y).toLong() * (p.y - home.y)
+        return xs.flatMap { x -> ys.map { y -> Position(x, y) } }
+            .filter(::free)
+            .sortedWith(compareBy<Position> { distance(it) }.thenByDescending { it.y })
+            .firstOrNull() ?: home
+    }
 }
