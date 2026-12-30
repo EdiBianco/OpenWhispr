@@ -74,7 +74,7 @@ object ModelDownloader {
             try {
                 downloadFile(url, tmpFile, ctx.getString(R.string.empty_download_response), onState)
                 onState(DownloadState.Extracting)
-                extractTarBz2(tmpFile, outDir)
+                installArchive(tmpFile, outDir, model.archive, File(ctx.cacheDir, "extract-${model.archive}"))
                 onState(DownloadState.Done)
             } catch (e: Exception) {
                 onState(DownloadState.Error(e.message ?: ctx.getString(R.string.unknown_error)))
@@ -107,6 +107,26 @@ object ModelDownloader {
                         onState(DownloadState.Downloading(downloaded.toFloat() / total))
                 }
             }
+        }
+        if (total > 0 && downloaded != total) throw IOException("Incomplete download: $downloaded of $total bytes")
+    }
+
+    /** Extracts [archive] into [staging], then moves its [name] folder into
+     * [modelsDir] in one rename. An interrupted download or extraction used to
+     * leave a half-written model folder that counted as installed, and loading
+     * its truncated encoder crashed the service natively on every start. */
+    fun installArchive(archive: File, modelsDir: File, name: String, staging: File) {
+        staging.deleteRecursively()
+        try {
+            extractTarBz2(archive, staging)
+            val extracted = File(staging, name)
+            if (!extracted.isDirectory) throw IOException("Archive has no $name folder")
+            modelsDir.mkdirs()
+            val target = File(modelsDir, name)
+            target.deleteRecursively()
+            if (!extracted.renameTo(target)) throw IOException("Could not move $name into place")
+        } finally {
+            staging.deleteRecursively()
         }
     }
 

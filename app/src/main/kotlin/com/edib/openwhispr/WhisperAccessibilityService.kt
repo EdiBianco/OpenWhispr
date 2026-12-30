@@ -582,7 +582,7 @@ class WhisperAccessibilityService : AccessibilityService() {
 
     // --- Overlay ---
 
-    private fun showOverlay() {
+    private fun showOverlay(attempt: Int = 1) {
         val wm = getSystemService(WINDOW_SERVICE) as WindowManager
         val dimensions = BubbleSize.dimensions(currentBubbleSizePercent())
         val buttonSize = (dimensions.buttonDp * dp).toInt()
@@ -703,8 +703,23 @@ class WhisperAccessibilityService : AccessibilityService() {
         }
         positionFeedback(feedbackParams, params)
 
-        wm.addView(overlay, params)
-        wm.addView(feedback, feedbackParams)
+        try {
+            wm.addView(overlay, params)
+            wm.addView(feedback, feedbackParams)
+        } catch (e: WindowManager.BadTokenException) {
+            // The service's window token can be dead while connecting (seen when
+            // accessibility is toggled or the app updated). Crashing here leaves
+            // the service "crashed" until the user toggles it, so retry instead.
+            Log.w(TAG, "Overlay window rejected (attempt $attempt)", e)
+            runCatching { wm.removeView(overlay) }
+            if (attempt < 3) handler.postDelayed({
+                if (instance === this && overlayView == null) {
+                    showOverlay(attempt + 1)
+                    updateOverlayVisibility()
+                }
+            }, 1000L * attempt)
+            return
+        }
         overlayView = overlay
         button = img
         spinner = ring
